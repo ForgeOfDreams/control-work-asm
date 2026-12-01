@@ -5,54 +5,54 @@
 #include <cstdint>
 #include <type_traits>
 
+#include "ctrlwork/common/types/base.hpp"
+
 namespace ctrlwork {
 
-// C-совместимый дескриптор матрицы для asm (24 байта, row-major, без stride).
+/// ABI-дескриптор плотной матрицы `int32_t` в построчном порядке.
+///
+/// Дескриптор не владеет памятью. Размеры и порядок полей должны совпадать с
+/// константами `MV_*` в `matrix_math.asm`.
 struct MatrixView {
-    std::int32_t* data;  // смещение 0x00: буфер элементов
-    std::uint64_t rows;  // смещение 0x08: число строк
-    std::uint64_t cols;  // смещение 0x10: число столбцов
+    std::int32_t* data;  ///< Указатель на первый элемент матрицы.
+    std::uint64_t rows;  ///< Число строк.
+    std::uint64_t cols;  ///< Число столбцов.
 };
 
-// Раскладка должна точно совпадать с MV_* в matrix_math.asm.
-static_assert(std::is_standard_layout_v<MatrixView>);  // нужен для offsetof и C ABI
-static_assert(sizeof(MatrixView) == 24);               // размер, ожидаемый asm
-static_assert(offsetof(MatrixView, data) == 0);        // MV_DATA
-static_assert(offsetof(MatrixView, rows) == 8);        // MV_ROWS
-static_assert(offsetof(MatrixView, cols) == 16);       // MV_COLS
+static_assert(std::is_standard_layout_v<MatrixView>);
+static_assert(sizeof(MatrixView) == 24);
+static_assert(offsetof(MatrixView, data) == 0);
+static_assert(offsetof(MatrixView, rows) == 8);
+static_assert(offsetof(MatrixView, cols) == 16);
 
-// Ядра на FASM: C-линковка, исключений не бросают.
+/// Низкоуровневые матричные процедуры с C ABI.
+///
+/// Процедуры не выделяют память и не выбрасывают исключения. Все указатели
+/// должны ссылаться на валидные дескрипторы и буферы требуемого размера.
 extern "C" {
 
-// C = A + B (поэлементно).
-[[nodiscard]] AsmStatus asm_matrix_add(
-    const MatrixView* a,
-    const MatrixView* b,
-    MatrixView* result
-    ) noexcept;
+/// Вычисляет поэлементную сумму `result = a + b`.
+/// Размеры всех трёх матриц должны совпадать.
+[[nodiscard]] AsmStatus asm_matrix_add(const MatrixView* a, const MatrixView* b,
+                                       MatrixView* result) noexcept;
 
-// C = A - B (поэлементно).
-[[nodiscard]] AsmStatus asm_matrix_sub(
-    const MatrixView* a,
-    const MatrixView* b,
-    MatrixView* result
-    ) noexcept;
+/// Вычисляет поэлементную разность `result = a - b`.
+/// Размеры всех трёх матриц должны совпадать.
+[[nodiscard]] AsmStatus asm_matrix_sub(const MatrixView* a, const MatrixView* b,
+                                       MatrixView* result) noexcept;
 
-// C = A * B (матричное произведение); result не должен перекрываться с a и b.
-[[nodiscard]] AsmStatus asm_matrix_mul(
-    const MatrixView* a,
-    const MatrixView* b,
-    MatrixView* result
-    ) noexcept;
+/// Вычисляет матричное произведение `result = a * b`.
+/// Число столбцов `a` должно совпадать с числом строк `b`; буферы результата
+/// и обоих операндов не должны перекрываться.
+[[nodiscard]] AsmStatus asm_matrix_mul(const MatrixView* a, const MatrixView* b,
+                                       MatrixView* result) noexcept;
 
-// B = A^T; result не должен перекрываться с a.
-[[nodiscard]] AsmStatus asm_matrix_transpose(
-    const MatrixView* a,
-    MatrixView* result
-    ) noexcept;
+/// Вычисляет транспонированную матрицу `result = a^T`.
+/// Буферы входной и выходной матриц не должны перекрываться.
+[[nodiscard]] AsmStatus asm_matrix_transpose(const MatrixView* a, MatrixView* result) noexcept;
 
 }  // extern "C"
 
-} // namespace ctrlwork
+}  // namespace ctrlwork
 
-#endif // CTRLWORK_COMMON_MATRIX_TYPES_HPP
+#endif  // CTRLWORK_COMMON_MATRIX_TYPES_HPP
