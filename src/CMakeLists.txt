@@ -6,11 +6,14 @@ include(CtrlworkModule)
 # Modules (one target each, see ctrlwork_add_module)
 # If a module depends on another, add the dependency first.
 #======================================================
- 
+
 add_subdirectory(bigint)        # CtrlWork::BigInt
+add_subdirectory(bcd_core)      # Внутреннее десятичное арифметическое ядро
 add_subdirectory(bcd_packed)    # CtrlWork::BcdPacked
 add_subdirectory(bcd_unpacked)  # CtrlWork::BcdUnpacked
 add_subdirectory(matrix)        # CtrlWork::Matrix
+add_subdirectory(text)          # CtrlWork::Text
+add_subdirectory(graphics)      # CtrlWork::Graphics
 
 #======================================================
 # Umbrella target: CtrlWork::CtrlWork = all modules

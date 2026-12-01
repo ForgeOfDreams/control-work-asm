@@ -45,8 +45,10 @@ function(ctrlwork_configure_target target)
         list(APPEND _opts ${_werror})
     endif()
 
-    target_compile_options("${target}" PRIVATE
-        "$<$<COMPILE_LANGUAGE:CXX,C>:${_opts}>")
+    target_compile_options(
+        "${target}" PRIVATE
+        "$<$<COMPILE_LANGUAGE:CXX,C>:${_opts}>"
+    )
 
     if(WIN32)
         target_compile_definitions("${target}" PRIVATE

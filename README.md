@@ -1,44 +1,63 @@
-# ControlWork: FASM & C++23 Math Core
+# CtrlWork — C++23 и FASM
 
-[![C++23](https://img.shields.io/badge/C%2B%2B-23-blue.svg)](https://en.cppreference.com/w/cpp/23)
-[![CMake 3.30+](https://img.shields.io/badge/CMake-3.30%2B-064F8C.svg?logo=cmake)](https://cmake.org/)
-[![Compiler Clang](https://img.shields.io/badge/Compiler-Clang-green.svg)](https://clang.llvm.org/)
-[![Assembler FASM](https://img.shields.io/badge/Assembler-FASM-orange.svg)](https://flatassembler.net/)
+Учебный проект для контрольной работы по низкоуровневым вычислениям. Публичный интерфейс, управление памятью, проверка входных данных и диагностика ошибок реализованы на **C++23**. Основные вычислительные циклы каждого задания находятся в **FASM**. Сборка и подключение модулей организованы через **CMake 3.30 или новее**.
 
-This project implements low-level computational algorithms. The core math execution is written in **FASM** assembly, while high-level memory management, error diagnostics, and interfaces are implemented in **C++23** using the **Clang** compiler.
+## Функциональные модули
 
-The build process is managed by **CMake**.
+| Библиотека | Задания | Реализованные операции |
+|---|---:|---|
+| `CtrlWork::Matrix` | 1–3 | Сложение, вычитание, матричное умножение, транспонирование матриц `int32_t` |
+| `CtrlWork::BigInt` | 4–8 | Арифметика целых произвольной разрядности, деление с остатком, преобразование десятичной записи |
+| `CtrlWork::BcdPacked` | 9–11 | Сложение, вычитание, умножение и деление упакованных чисел ДДК |
+| `CtrlWork::BcdUnpacked` | 12–14 | Сложение, вычитание, умножение и деление неупакованных чисел ДДК |
+| `CtrlWork::Text` | 15–18 | Обратимое побайтовое преобразование, HEX-кодирование, удаление лишних пробелов, выравнивание и статистика текста |
+| `CtrlWork::Graphics` | 19–20 | Рисование линии и эллипса в растровом буфере, сохранение в PPM |
 
-## Project Structure
+## Форматы данных
 
-The project is divided into 4 isolated modules:
-1. `matrix` - Matrix operations (addition, subtraction, multiplication, transposition).
-2. `bigint` - Multi-precision binary integer arithmetic (BigInt).
-3. `bcd_packed` - Packed Binary-Coded Decimal (BCD) calculations.
-4. `bcd_unpacked` - Unpacked BCD calculations.
+- Матрицы — непрерывный построчный массив `int32_t`.
+- `BigInt` — знак плюс беззнаковый модуль в 64-битных лимбах от младшего к старшему.
+- Упакованный ДДК — две десятичные цифры в байте; знак хранится отдельно. Цифры размещены от младшей к старшей, младшая цифра находится в младшей тетраде.
+- Неупакованный ДДК — одна десятичная цифра `0..9` в байте; знак хранится отдельно.
+- Текстовые процедуры работают с байтами; пробелы, разделители и окончания предложений распознаются по ASCII.
+- Графический модуль хранит цвет пикселя в формате `0x00RRGGBB`, растр организован построчно.
 
-* `include/` - C++ header files.
-* `src/` - C++ source files (`.cpp`) and assembly code (`.asm`), compiled into a single static library `cw_core`.
-* `examples/` - Executable files demonstrating the functionality of each module.
+**Важно:** XOR с повторяющимся ключом используется как учебная демонстрация обратимого преобразования, а не как безопасное шифрование для защиты реальных данных.
 
-## Prerequisites
+## Сборка
 
-The following tools must be installed:
-* **CMake** 3.30 or higher.
-* **Clang** compiler (with C++23 support).
-* **FASM** (Flat Assembler) accessible in system `PATH` (invoked via `fasm`).
-
-## Build Instructions
-
-To configure and build the project using CMake, run:
+Конфигурация, сборка и запуск тестов на Linux:
 
 ```bash
-cmake --build build
+cmake -S . -B build -DCTRLWORK_BUILD_TESTS=ON -DCTRLWORK_BUILD_EXAMPLES=ON
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
 ```
 
+Если FASM не находится в `PATH`, укажите его расположение:
+
 ```bash
-cmake --list-presets
-cmake --workflow --preset msvc-release      # Windows
-cmake --workflow --preset gcc-release       # Linux
-cmake --preset clang-debug && cmake --build --preset clang-debug
+cmake -S . -B build -DCTRLWORK_FASM=/path/to/fasm \
+  -DCTRLWORK_BUILD_TESTS=ON -DCTRLWORK_BUILD_EXAMPLES=ON
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
 ```
+
+В Windows используйте соответствующий генератор CMake и путь к `fasm.exe`:
+
+```powershell
+cmake -S . -B build -DCTRLWORK_FASM="C:/tools/fasm/fasm.exe" `
+  -DCTRLWORK_BUILD_TESTS=ON -DCTRLWORK_BUILD_EXAMPLES=ON
+cmake --build build --config Release --parallel
+ctest --test-dir build -C Release --output-on-failure
+```
+
+## Установка и использование из другого проекта
+
+```bash
+cmake -S . -B build -DCTRLWORK_INSTALL=ON
+cmake --build build --parallel
+cmake --install build --prefix ./install
+```
+
+После установки пакет доступен через `find_package(CtrlWork CONFIG REQUIRED)`, а цели можно подключать как `CtrlWork::Matrix`, `CtrlWork::BigInt`, `CtrlWork::BcdPacked`, `CtrlWork::BcdUnpacked`, `CtrlWork::Text`, `CtrlWork::Graphics` или `CtrlWork::CtrlWork`.
