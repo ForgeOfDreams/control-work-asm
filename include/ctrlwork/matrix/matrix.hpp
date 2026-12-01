@@ -1,9 +1,6 @@
 #ifndef CTRLWORK_MATRIX_MATRIX_HPP
 #define CTRLWORK_MATRIX_MATRIX_HPP
 
-#include "ctrlwork/common/types.hpp"
-#include "ctrlwork/matrix/export.h"
-
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
@@ -14,89 +11,161 @@
 #include <string_view>
 #include <vector>
 
+#include "ctrlwork/common/types/matrix.hpp"
+#include "ctrlwork/matrix/export.h"
+
 namespace ctrlwork::matrix {
 
 #ifdef _MSC_VER
 #pragma warning(push)
-#pragma warning(disable : 4251)  // std::vector в экспортируемом классе: он приватный
+#pragma warning(disable : 4251)
 #endif
 
-// Плотная матрица int32, row-major; вычисления выполняют FASM-ядра.
-// Инвариант: data_.size() == rows_ * cols_ (в том числе после перемещения).
+/// Плотная матрица элементов `int32_t` с построчным хранением.
+///
+/// Инвариант класса: число элементов равно `rows() * cols()`. Класс владеет
+/// памятью; низкоуровневые арифметические циклы выполняются процедурами FASM.
 class CTRLWORK_MATRIX_EXPORT Matrix {
-public:
-    using value_type = std::int32_t;  // тип элемента
-    using size_type = std::uint64_t;  // тип размеров (как в MatrixView)
+   public:
+    using value_type = std::int32_t;
+    using size_type = std::uint64_t;
 
-    Matrix() noexcept = default;                     // пустая матрица 0x0
-    Matrix(size_type rows, size_type cols);          // нулевая матрица; throws length_error
-    Matrix(size_type rows, size_type cols,
-           std::initializer_list<value_type> init);  // значения построчно; throws invalid_argument
+    /// Создаёт пустую матрицу `0 × 0`.
+    Matrix() noexcept = default;
 
-    Matrix(const Matrix&) = default;                 // копирование: глубокое
-    Matrix& operator=(const Matrix&) = default;      // присваивание копированием
-    Matrix(Matrix&& other) noexcept;                 // перемещение: источник становится 0x0
-    Matrix& operator=(Matrix&& other) noexcept;      // присваивание перемещением
-    ~Matrix() = default;                             // освобождает vector
+    /// Создаёт матрицу заданного размера, заполненную нулями.
+    ///
+    /// \throws std::length_error Если число элементов не представимо типом `size_t`.
+    Matrix(size_type rows, size_type cols);
 
-    [[nodiscard]] size_type rows() const noexcept { return rows_; }  // число строк
-    [[nodiscard]] size_type cols() const noexcept { return cols_; }  // число столбцов
-    [[nodiscard]] size_type size() const noexcept { return data_.size(); }  // число элементов
-    [[nodiscard]] bool empty() const noexcept { return data_.empty(); }     // нет элементов
+    /// Создаёт матрицу из элементов, перечисленных построчно.
+    ///
+    /// \throws std::invalid_argument Если число элементов не совпадает с `rows * cols`.
+    /// \throws std::length_error Если размер матрицы недопустим.
+    Matrix(size_type rows, size_type cols, std::initializer_list<value_type> init);
 
-    // Доступ без проверки границ (проверяется только assert в Debug).
+    Matrix(const Matrix&) = default;
+    Matrix& operator=(const Matrix&) = default;
+
+    /// Перемещает матрицу; источник становится пустой матрицей `0 × 0`.
+    Matrix(Matrix&& other) noexcept;
+
+    /// Перемещает содержимое; источник становится пустой матрицей `0 × 0`.
+    Matrix& operator=(Matrix&& other) noexcept;
+    ~Matrix() = default;
+
+    /// Возвращает число строк.
+    [[nodiscard]] size_type rows() const noexcept { return rows_; }
+
+    /// Возвращает число столбцов.
+    [[nodiscard]] size_type cols() const noexcept { return cols_; }
+
+    /// Возвращает число элементов.
+    [[nodiscard]] size_type size() const noexcept { return data_.size(); }
+
+    /// Проверяет, содержит ли матрица элементы.
+    [[nodiscard]] bool empty() const noexcept { return data_.empty(); }
+
+    /// Возвращает ссылку на элемент без проверок границ в режиме Release.
+    ///
+    /// В отладочной сборке условие проверяется с помощью `assert`.
+    /// \pre `row < rows()` и `col < cols()`.
     [[nodiscard]] value_type& operator()(size_type row, size_type col) noexcept {
-        assert(row < rows_ && col < cols_ && "Matrix index out of range");  // контракт вызова
-        return data_[row * cols_ + col];                                    // индекс row-major
+        assert(row < rows_ && col < cols_ && "Индекс матрицы вне диапазона");
+        return data_[row * cols_ + col];
     }
+
+    /// Возвращает константную ссылку на элемент без проверок границ в режиме Release.
+    ///
+    /// \pre `row < rows()` и `col < cols()`.
     [[nodiscard]] const value_type& operator()(size_type row, size_type col) const noexcept {
-        assert(row < rows_ && col < cols_ && "Matrix index out of range");  // контракт вызова
-        return data_[row * cols_ + col];                                    // индекс row-major
+        assert(row < rows_ && col < cols_ && "Индекс матрицы вне диапазона");
+        return data_[row * cols_ + col];
     }
 
-    [[nodiscard]] value_type& at(size_type row, size_type col);              // с проверкой границ
-    [[nodiscard]] const value_type& at(size_type row, size_type col) const;  // throws out_of_range
+    /// Возвращает элемент с проверкой границ.
+    /// \throws std::out_of_range Если индекс выходит за пределы матрицы.
+    [[nodiscard]] value_type& at(size_type row, size_type col);
 
-    // Все элементы подряд (row-major) как span.
+    /// Возвращает константную ссылку на элемент с проверкой границ.
+    /// \throws std::out_of_range Если индекс выходит за пределы матрицы.
+    [[nodiscard]] const value_type& at(size_type row, size_type col) const;
+
+    /// Предоставляет изменяемый непрерывный диапазон элементов в построчном порядке.
     [[nodiscard]] std::span<value_type> elements() noexcept { return data_; }
+
+    /// Предоставляет неизменяемый непрерывный диапазон элементов в построчном порядке.
     [[nodiscard]] std::span<const value_type> elements() const noexcept { return data_; }
 
-    [[nodiscard]] MatrixView view() noexcept;              // дескриптор для asm (чтение/запись)
-    [[nodiscard]] MatrixView view() const noexcept;        // дескриптор для asm (только чтение)
+    /// Создаёт ABI-дескриптор для низкоуровневой операции чтения/записи.
+    [[nodiscard]] MatrixView view() noexcept;
 
-    void fill_sequence(value_type start_value = 1) noexcept;  // start, start+1, ... (с переносом)
+    /// Создаёт ABI-дескриптор для передачи матрицы на чтение.
+    [[nodiscard]] MatrixView view() const noexcept;
 
-    void print(std::string_view title) const;                       // печать в std::cout
-    void print(std::string_view title, std::ostream& os) const;     // печать в произвольный поток
+    /// Заполняет матрицу последовательными значениями с беззнаковым циклическим переносом.
+    void fill_sequence(value_type start_value = 1) noexcept;
 
-    // Операторы бросают std::invalid_argument при несовместимых размерах.
-    [[nodiscard]] Matrix operator+(const Matrix& other) const;  // поэлементная сумма
-    [[nodiscard]] Matrix operator-(const Matrix& other) const;  // поэлементная разность
-    [[nodiscard]] Matrix operator*(const Matrix& other) const;  // матричное произведение
-    [[nodiscard]] Matrix transposed() const;                    // транспонированная копия
+    /// Печатает заголовок и содержимое матрицы в стандартный поток вывода.
+    void print(std::string_view title) const;
 
-    [[nodiscard]] bool operator==(const Matrix&) const = default;  // размеры и все элементы
+    /// Печатает заголовок и содержимое матрицы в указанный поток.
+    void print(std::string_view title, std::ostream& os) const;
 
-    // API без исключений: результат либо Matrix, либо код ошибки ядра.
+    /// Складывает матрицы одинакового размера.
+    /// \throws std::invalid_argument Если размеры операндов различаются.
+    /// \throws std::runtime_error Если элемент результата не помещается в `int32_t`.
+    [[nodiscard]] Matrix operator+(const Matrix& other) const;
+
+    /// Вычитает матрицы одинакового размера.
+    /// \throws std::invalid_argument Если размеры операндов различаются.
+    /// \throws std::runtime_error Если элемент результата не помещается в `int32_t`.
+    [[nodiscard]] Matrix operator-(const Matrix& other) const;
+
+    /// Вычисляет матричное произведение.
+    /// \throws std::invalid_argument Если число столбцов левого операнда не равно
+    /// числу строк правого операнда.
+    /// \throws std::runtime_error Если элемент результата не помещается в `int32_t`.
+    [[nodiscard]] Matrix operator*(const Matrix& other) const;
+
+    /// Возвращает транспонированную копию матрицы.
+    [[nodiscard]] Matrix transposed() const;
+
+    /// Сравнивает размеры и все элементы двух матриц.
+    [[nodiscard]] bool operator==(const Matrix&) const = default;
+
+    /// Вычисляет сумму без исключений; ошибку возвращает в `std::expected`.
+    /// Возвращает `ERR_OVERFLOW`, если элемент результата не помещается в `int32_t`.
     [[nodiscard]] static std::expected<Matrix, AsmStatus> add(const Matrix& a, const Matrix& b);
+
+    /// Вычисляет разность без исключений; ошибку возвращает в `std::expected`.
+    /// Возвращает `ERR_OVERFLOW`, если элемент результата не помещается в `int32_t`.
     [[nodiscard]] static std::expected<Matrix, AsmStatus> sub(const Matrix& a, const Matrix& b);
+
+    /// Вычисляет произведение без исключений; ошибку возвращает в `std::expected`.
+    /// Возвращает `ERR_OVERFLOW`, если элемент результата не помещается в `int32_t`.
     [[nodiscard]] static std::expected<Matrix, AsmStatus> mul(const Matrix& a, const Matrix& b);
+
+    /// Вычисляет транспонированную матрицу без исключений.
     [[nodiscard]] static std::expected<Matrix, AsmStatus> transpose(const Matrix& a);
 
-private:
-    static std::size_t checked_size(size_type rows, size_type cols);  // rows*cols или length_error
-    void check_bounds(size_type row, size_type col) const;            // out_of_range при выходе
+   private:
+    /// Проверяет произведение размеров и возвращает число элементов.
+    /// \throws std::length_error Если результат переполняет `size_t`.
+    [[nodiscard]] static std::size_t checked_size(size_type rows, size_type cols);
 
-    size_type rows_{0};            // число строк (объявлено раньше data_: порядок инициализации)
-    size_type cols_{0};            // число столбцов
-    std::vector<value_type> data_; // элементы построчно
+    /// Проверяет индексы элемента.
+    /// \throws std::out_of_range Если индекс выходит за границы.
+    void check_bounds(size_type row, size_type col) const;
+
+    size_type rows_{0};
+    size_type cols_{0};
+    std::vector<value_type> data_;
 };
 
 #ifdef _MSC_VER
 #pragma warning(pop)
 #endif
-
-// CTRLWORK_MATRIX_EXPORT std::ostream& operator<<(std::ostream& os, const Matrix& m);  // вывод строк
 
 }  // namespace ctrlwork::matrix
 
