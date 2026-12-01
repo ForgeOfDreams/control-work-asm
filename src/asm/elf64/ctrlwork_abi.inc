@@ -1,6 +1,6 @@
-; System V AMD64 (Linux/BSD, ELF64 object). Included first by every FASM source.
-; Calling convention: args RDI, RSI, RDX, RCX, R8, R9 (+ stack), no shadow space,
-; callee-saved: RBX RBP R12-R15.
+; ABI System V AMD64 (ELF64). Подключается первым во всех исходниках FASM.
+; Соглашение о вызовах: аргументы RDI, RSI, RDX, RCX, R8, R9, shadow space не требуется,
+; сохраняемые вызываемой функцией регистры: RBX, RBP, R12-R15.
 format ELF64
 
 CW_WIN64        = 0
@@ -15,5 +15,5 @@ macro cw_text   { section '.text' executable }
 macro cw_data   { section '.data' writeable }
 macro cw_rodata { section '.rodata' }
 
-; Empty marker section: tells the linker the stack does not need to be executable.
+; Пустая секция-маркер сообщает компоновщику, что стек не требует права на исполнение.
 section '.note.GNU-stack'

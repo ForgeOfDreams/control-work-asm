@@ -1,6 +1,6 @@
-; Windows x64 (MS64 COFF object). Included first by every FASM source.
-; Calling convention: args RCX, RDX, R8, R9 (+ stack), 32 bytes shadow space,
-; callee-saved: RBX RBP RDI RSI R12-R15, XMM6-XMM15.
+; ABI Windows x64 объектный формат MS64 COFF. Подключается первым во всех исходниках FASM.
+; Соглашение о вызовах: аргументы RCX, RDX, R8, R9, 32 байта shadow space,
+; сохраняемые вызываемой функцией регистры: RBX, RBP, RDI, RSI, R12–R15, XMM6–XMM15.
 format MS64 COFF
 
 CW_WIN64        = 1
