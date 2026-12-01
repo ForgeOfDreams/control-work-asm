@@ -18,14 +18,6 @@ project(CtrlWork
 
 set(CTRLWORK_VERSION_STRING ${PROJECT_VERSION})
 
-if(PROJECT_IS_TOP_LEVEL AND CMAKE_SOURCE_DIR STREQUAL CMAKE_BINARY_DIR)
-    message(
-        FATAL_ERROR
-        "In-source builds are not allowed. Use: cmake --preset <name>"
-    )
-endif()
-
-
 #=============================
 # Language setup
 #=============================
@@ -79,7 +71,8 @@ endif()
 # Test
 #=============================
 
-if(CTRLWORK_BUILD AND CTRLWORK_BUILD_TESTS)    
+if(CTRLWORK_BUILD AND CTRLWORK_BUILD_TESTS)
+    enable_testing()
     add_subdirectory(tests)
 endif()
 
